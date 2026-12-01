@@ -82,7 +82,8 @@ def guest_request():
                 and app.config["SESSION_COOKIE_HTTPONLY"] is True
                 and app.config["SESSION_COOKIE_SAMESITE"] == "Strict"
                 and app.config["SESSION_COOKIE_DOMAIN"] is None):
-            return settings.origin, settings.peer, settings
+            challenge = settings if settings.site_key else None
+            return settings.origin, settings.peer, challenge
     elif mode == "development" and os.getenv("ENABLE_GUEST_REPORTS", "false").lower() == "true":
         peer = loopback_peer()
         if peer and urlsplit(request.host_url).hostname in {"localhost", "127.0.0.1", "::1"}:

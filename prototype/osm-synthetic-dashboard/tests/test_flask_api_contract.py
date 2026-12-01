@@ -555,6 +555,26 @@ def test_production_challenge_rejection(client, production, monkeypatch, verdict
     provider.assert_called_once()
 
 
+def test_temporary_collection_without_turnstile(client, production, monkeypatch, memory_reviews):
+    monkeypatch.setenv("BLUEPLATE_ALLOW_GUEST_WITHOUT_TURNSTILE", "true")
+    monkeypatch.delenv("BLUEPLATE_TURNSTILE_SITE_KEY")
+    monkeypatch.delenv("BLUEPLATE_TURNSTILE_SECRET_KEY")
+    response = client.get("/api/session", base_url=PRODUCTION_ORIGIN, headers=PROXY_HEADERS)
+    caps = response.get_json()
+    assert caps["guest_reports_enabled"] and "guest_challenge" not in caps
+    headers = {**PROXY_HEADERS, "Origin": PRODUCTION_ORIGIN, "X-BluePlate-Form-Token": caps["guest_form_token"]}
+    assert production_submit(client, dict(headers, Origin="https://other.example.test"), report()).status_code == 403
+    assert production_submit(client, headers, report()).status_code == 201
+
+    monkeypatch.setenv("BLUEPLATE_TURNSTILE_SITE_KEY", "mock-turnstile-site-key")
+    response = client.get("/api/session", base_url=PRODUCTION_ORIGIN, headers=PROXY_HEADERS)
+    assert not response.json["guest_reports_enabled"]
+
+    monkeypatch.setenv("BLUEPLATE_TURNSTILE_SECRET_KEY", "mock-turnstile-secret-key")
+    protected_client = api.app.test_client()
+    assert production_submit(protected_client, production_headers(protected_client), report()).status_code == 403
+
+
 def test_production_requires_challenge_token(client, production):
     headers = production_headers(client)
     assert production_submit(client, headers, report()).status_code == 403

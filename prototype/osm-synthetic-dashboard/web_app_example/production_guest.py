@@ -47,6 +47,9 @@ def production_guest(request):
 
     site_key = os.getenv("BLUEPLATE_TURNSTILE_SITE_KEY", "")
     secret_key = os.getenv("BLUEPLATE_TURNSTILE_SECRET_KEY", "")
+    if (not site_key and not secret_key
+            and os.getenv("BLUEPLATE_ALLOW_GUEST_WITHOUT_TURNSTILE") == "true"):
+        return ProductionGuest(origin, hostname, str(peer), "", "")
     if (not all(re.fullmatch(r"[A-Za-z0-9_-]{10,200}", key) for key in (site_key, secret_key))
             or site_key == secret_key):
         return None
